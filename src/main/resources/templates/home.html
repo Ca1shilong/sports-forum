@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>体育论坛 - 首页</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="layout">
+    <aside class="card side" id="sections">
+        <h2>内容导航</h2>
+        <a th:class="${sectionId == null ? 'section-item active' : 'section-item'}" href="/">全部帖子</a>
+        <a th:each="s : ${sections}"
+           th:class="${sectionId == s.id ? 'section-item active' : 'section-item'}"
+           th:href="@{/(sectionId=${s.id},sort=${sort},size=${size})}" th:text="${s.name}">篮球</a>
+        <a class="button new-post" th:if="${currentUser != null}" href="/posts/new">＋ 发布新帖子</a>
+        <a class="button new-post" th:if="${currentUser == null}" href="/login">登录后发布</a>
+    </aside>
+
+    <section>
+        <div class="page-title">
+            <div>
+                <h1 th:text="${keyword != '' ? '搜索结果' : '体育讨论'}">体育讨论</h1>
+                <p>分享赛事观点、训练经验与运动生活</p>
+            </div>
+            <span class="count" th:text="${posts.totalElements} + ' 条帖子'">0 条帖子</span>
+        </div>
+
+        <form class="search-bar card" method="get" action="/">
+            <input type="hidden" name="sectionId" th:if="${sectionId != null}" th:value="${sectionId}">
+            <input class="keyword-input" name="keyword" th:value="${keyword}" maxlength="100"
+                   placeholder="搜索标题、正文、作者或板块">
+            <label>排序
+                <select name="sort">
+                    <option value="latest" th:selected="${sort == 'latest'}">最新发布</option>
+                    <option value="oldest" th:selected="${sort == 'oldest'}">最早发布</option>
+                    <option value="views" th:selected="${sort == 'views'}">浏览最多</option>
+                    <option value="comments" th:selected="${sort == 'comments'}">评论最多</option>
+                    <option value="likes" th:selected="${sort == 'likes'}">点赞最多</option>
+                </select>
+            </label>
+            <label>每页
+                <select name="size">
+                    <option value="5" th:selected="${size == 5}">5 条</option>
+                    <option value="10" th:selected="${size == 10}">10 条</option>
+                    <option value="20" th:selected="${size == 20}">20 条</option>
+                </select>
+            </label>
+            <button class="button" type="submit">查询</button>
+            <a th:if="${keyword != '' or sort != 'latest'}" th:href="@{/(sectionId=${sectionId})}">重置</a>
+        </form>
+
+        <div class="card post-list">
+            <article class="post-item" th:each="p : ${posts.content}">
+                <div class="post-thumb" th:if="${covers[p.id] != null}">
+                    <img th:src="${covers[p.id]}" th:alt="${p.section.name + '配图'}" loading="lazy">
+                </div>
+                <div class="sport-icon" th:if="${covers[p.id] == null}" th:text="${#strings.substring(p.section.name,0,1)}">篮</div>
+                <div class="post-content">
+                    <div class="title-line">
+                        <span class="badge pinned" th:if="${p.pinned}">置顶</span>
+                        <span class="badge featured" th:if="${p.featured}">精华</span>
+                        <a class="post-title" th:href="@{/posts/{id}(id=${p.id})}" th:text="${p.title}">帖子标题</a>
+                    </div>
+                    <p th:text="${#strings.abbreviate(p.content,120)}">帖子摘要</p>
+                    <div class="meta">
+                        <span th:text="${p.section.name}">板块</span>
+                        <span th:text="${p.author.nickname}">作者</span>
+                        <span th:text="${#temporals.format(p.createdAt,'yyyy-MM-dd HH:mm')}">时间</span>
+                        <span th:text="'浏览 ' + ${p.views}">浏览</span>
+                        <span th:text="'评论 ' + ${commentCounts[p.id] != null ? commentCounts[p.id] : 0}">评论</span>
+                        <span th:text="'点赞 ' + ${likeCounts[p.id] != null ? likeCounts[p.id] : 0}">点赞</span>
+                    </div>
+                </div>
+            </article>
+            <div class="empty" th:if="${posts.isEmpty()}">暂时没有符合条件的帖子，请更换关键词或发布第一篇帖子。</div>
+        </div>
+
+        <nav class="pagination" th:if="${posts.totalPages > 1}" aria-label="帖子分页">
+            <a th:if="${posts.hasPrevious()}"
+               th:href="@{/(sectionId=${sectionId},keyword=${keyword},sort=${sort},size=${size},page=${posts.number - 1})}">上一页</a>
+            <span th:each="pageNo : ${#numbers.sequence(0, posts.totalPages - 1)}">
+                <a th:class="${pageNo == posts.number ? 'page-number active' : 'page-number'}"
+                   th:href="@{/(sectionId=${sectionId},keyword=${keyword},sort=${sort},size=${size},page=${pageNo})}"
+                   th:text="${pageNo + 1}">1</a>
+            </span>
+            <a th:if="${posts.hasNext()}"
+               th:href="@{/(sectionId=${sectionId},keyword=${keyword},sort=${sort},size=${size},page=${posts.number + 1})}">下一页</a>
+            <small th:text="'第 ' + ${posts.number + 1} + ' / ' + ${posts.totalPages} + ' 页'">页码</small>
+        </nav>
+    </section>
+
+    <aside class="card notice">
+        <h3>社区公约</h3>
+        <p>围绕体育事实与经验友善交流。发布前请选择正确板块；发现违规内容可提交举报，由管理员复核处理。</p>
+        <h3>检索说明</h3>
+        <p>关键词支持模糊匹配，排序和每页条数会同时应用于搜索结果。置顶帖子优先显示。</p>
+        <h3>演示账号</h3>
+        <p>会员：user / user123<br>管理员：admin / admin123</p>
+    </aside>
+</main>
+</body>
+</html>

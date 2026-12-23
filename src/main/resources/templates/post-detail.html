@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title th:text="${post.title} + ' - 体育论坛'">帖子详情</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="detail-layout">
+    <section>
+        <div class="success-message" th:if="${param.reported != null}">举报已提交，请等待管理员审核。</div>
+        <article class="card article">
+            <div class="breadcrumb">
+                <a href="/">首页</a> /
+                <a th:href="@{/(sectionId=${post.section.id})}" th:text="${post.section.name}">板块</a>
+            </div>
+            <div class="title-line">
+                <span class="badge pinned" th:if="${post.pinned}">置顶</span>
+                <span class="badge featured" th:if="${post.featured}">精华</span>
+                <h1 th:text="${post.title}">标题</h1>
+            </div>
+            <div class="meta">
+                <span th:text="${post.author.nickname}">作者</span>
+                <span th:text="${#temporals.format(post.createdAt,'yyyy-MM-dd HH:mm')}">时间</span>
+                <span th:if="${post.updatedAt != null}" th:text="'编辑于 ' + ${#temporals.format(post.updatedAt,'yyyy-MM-dd HH:mm')}">编辑时间</span>
+                <span th:text="'浏览 ' + ${post.views}">浏览</span>
+            </div>
+            <div class="owner-actions" th:if="${canEdit or canDelete}">
+                <a class="action" th:if="${canEdit}" th:href="@{/posts/{id}/edit(id=${post.id})}">编辑帖子</a>
+                <form th:if="${canDelete}" th:action="@{/posts/{id}/delete(id=${post.id})}" method="post"
+                      onsubmit="return confirm('确定删除这篇帖子吗？删除后将不再公开展示。')">
+                    <button class="action danger-text" type="submit">删除帖子</button>
+                </form>
+            </div>
+
+            <div class="article-body">
+                <div th:each="block : ${contentBlocks}">
+                    <p class="article-text" th:if="${!block.image}" th:text="${block.text}">正文段落</p>
+                    <figure class="article-image" th:if="${block.image}">
+                        <img th:src="${block.imageUrl}" th:alt="${block.alt}" loading="lazy">
+                        <figcaption th:text="${block.alt}">帖子图片</figcaption>
+                    </figure>
+                </div>
+            </div>
+
+            <div class="actions" th:if="${currentUser != null}">
+                <form th:action="@{/posts/{id}/like(id=${post.id})}" method="post">
+                    <button th:class="${liked ? 'action active' : 'action'}" type="submit"
+                            th:text="${liked ? '已点赞 ' : '点赞 '} + ${likeCount}">点赞</button>
+                </form>
+                <form th:action="@{/posts/{id}/favorite(id=${post.id})}" method="post">
+                    <button th:class="${favorited ? 'action active' : 'action'}" type="submit"
+                            th:text="${favorited ? '已收藏 ' : '收藏 '} + ${favoriteCount}">收藏</button>
+                </form>
+            </div>
+            <div class="actions" th:if="${currentUser == null}">
+                <a class="button" href="/login">登录后点赞、收藏或评论</a>
+            </div>
+            <details class="report-box" th:if="${currentUser != null}">
+                <summary>举报此帖子</summary>
+                <form th:action="@{/reports}" method="post">
+                    <input type="hidden" name="targetType" value="POST">
+                    <input type="hidden" name="targetId" th:value="${post.id}">
+                    <input type="hidden" name="postId" th:value="${post.id}">
+                    <textarea name="reason" required maxlength="500" rows="3" placeholder="请说明举报理由"></textarea>
+                    <button class="button danger" type="submit">提交举报</button>
+                </form>
+            </details>
+        </article>
+
+        <section class="card comments" id="comments">
+            <h2 th:text="'全部评论（' + ${comments.size()} + '）'">评论</h2>
+            <form th:if="${currentUser != null}" th:action="@{/posts/{id}/comments(id=${post.id})}" method="post">
+                <textarea name="content" required maxlength="1000" rows="4" placeholder="围绕帖子内容友善交流"></textarea>
+                <button class="button" type="submit">发表评论</button>
+            </form>
+            <div class="comment" th:each="c : ${comments}">
+                <div class="avatar" th:text="${#strings.substring(c.author.nickname,0,1)}">用</div>
+                <div class="comment-content">
+                    <b th:text="${c.author.nickname}">用户</b>
+                    <p th:text="${c.content}">评论内容</p>
+                    <small th:text="${#temporals.format(c.createdAt,'yyyy-MM-dd HH:mm')}">时间</small>
+                    <form class="inline-delete" th:if="${currentUser != null and (canEdit or canDelete or currentUser.id == c.author.id)}"
+                          th:action="@{/posts/{postId}/comments/{commentId}/delete(postId=${post.id},commentId=${c.id})}"
+                          method="post" onsubmit="return confirm('确定删除这条评论吗？')">
+                        <button class="link-button danger-text" type="submit">删除</button>
+                    </form>
+                    <details class="inline-report" th:if="${currentUser != null}">
+                        <summary>举报</summary>
+                        <form th:action="@{/reports}" method="post">
+                            <input type="hidden" name="targetType" value="COMMENT">
+                            <input type="hidden" name="targetId" th:value="${c.id}">
+                            <input type="hidden" name="postId" th:value="${post.id}">
+                            <input name="reason" required maxlength="500" placeholder="举报理由">
+                            <button class="link-button" type="submit">提交</button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+            <div class="empty" th:if="${comments.isEmpty()}">还没有评论，来发表第一条观点吧。</div>
+        </section>
+    </section>
+
+    <aside class="card notice">
+        <h3>互动规则</h3>
+        <p>同一用户对同一帖子只能保留一条点赞或收藏记录。重复点击会切换状态。</p>
+        <h3>图文展示</h3>
+        <p>图片按作者指定的段落位置插入正文，可点击图片查看浏览器原图。</p>
+        <h3>内容治理</h3>
+        <p>举报后由管理员复核。审核成立时隐藏目标内容，同时保存审核日志。</p>
+    </aside>
+</main>
+</body>
+</html>

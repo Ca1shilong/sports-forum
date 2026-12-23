@@ -1,0 +1,4 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>操作提示 - 体育论坛</title><link rel="stylesheet" th:href="@{/style.css}"></head>
+<body class="auth-page"><main class="auth-card"><a class="brand" href="/"><span class="brand-mark">S</span><span>体育论坛</span></a><h1>操作未完成</h1><div class="error-message" th:text="${error != null ? error : '请求无法完成'}">错误提示</div><a class="button full" href="/">返回首页</a><p class="auth-tip"><a href="javascript:history.back()">返回上一页</a></p></main></body></html>

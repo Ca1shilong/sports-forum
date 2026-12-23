@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>管理后台 - 体育论坛</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="admin-main">
+    <div class="page-title">
+        <div><h1>管理后台</h1><p>帖子、评论、举报、板块和账号统一管理</p></div>
+        <span class="count" th:text="'待处理 ' + ${pendingReports.size()} + ' 条'">待处理</span>
+    </div>
+    <nav class="admin-nav card">
+        <a href="#posts">帖子管理</a><a href="#comments">评论管理</a><a href="#reports">举报审核</a>
+        <a href="#sections">板块管理</a><a href="#users">账号管理</a>
+    </nav>
+
+    <section class="card admin-section" id="posts">
+        <h2>帖子管理 <small>最近100条</small></h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>ID</th><th>标题</th><th>作者 / 板块</th><th>状态</th><th>数据</th><th>管理操作</th></tr></thead>
+            <tbody><tr th:each="p : ${managedPosts}">
+                <td th:text="${p.id}">1</td>
+                <td><a th:if="${p.status.name() == 'PUBLISHED'}" th:href="@{/posts/{id}(id=${p.id})}" th:text="${p.title}">标题</a>
+                    <span th:if="${p.status.name() != 'PUBLISHED'}" th:text="${p.title}">标题</span><br>
+                    <span class="badge pinned" th:if="${p.pinned}">置顶</span><span class="badge featured" th:if="${p.featured}">精华</span></td>
+                <td><span th:text="${p.author.nickname}">作者</span><br><small th:text="${p.section.name}">板块</small></td>
+                <td th:text="${p.status.name() == 'PUBLISHED' ? '已发布' : (p.status.name() == 'HIDDEN' ? '已隐藏' : '已删除')}">状态</td>
+                <td th:text="'浏览 ' + ${p.views}">数据</td>
+                <td><div class="admin-actions">
+                    <form th:if="${p.status.name() != 'DELETED'}" th:action="@{/admin/posts/{id}/pin(id=${p.id})}" method="post">
+                        <button class="link-button" type="submit" th:text="${p.pinned ? '取消置顶' : '置顶'}">置顶</button></form>
+                    <form th:if="${p.status.name() != 'DELETED'}" th:action="@{/admin/posts/{id}/feature(id=${p.id})}" method="post">
+                        <button class="link-button" type="submit" th:text="${p.featured ? '取消加精' : '加精'}">加精</button></form>
+                    <form th:if="${p.status.name() == 'PUBLISHED' or p.status.name() == 'HIDDEN'}"
+                          th:action="@{/admin/posts/{id}/visibility(id=${p.id})}" method="post">
+                        <button class="link-button" type="submit" th:text="${p.status.name() == 'PUBLISHED' ? '隐藏' : '恢复'}">隐藏</button></form>
+                    <a th:if="${p.status.name() != 'DELETED' and p.author.id == currentUser.id}" class="link-button" th:href="@{/posts/{id}/edit(id=${p.id})}">编辑</a>
+                    <form th:if="${p.status.name() != 'DELETED'}" th:action="@{/admin/posts/{id}/delete(id=${p.id})}" method="post"
+                          onsubmit="return confirm('确定删除这篇帖子吗？删除后前台不再展示。')">
+                        <button class="link-button danger-text" type="submit">删除</button></form>
+                </div></td>
+            </tr></tbody>
+        </table></div>
+        <div class="empty" th:if="${managedPosts.isEmpty()}">暂无帖子。</div>
+    </section>
+
+    <section class="card admin-section" id="comments">
+        <h2>评论管理 <small>最近100条</small></h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>ID</th><th>帖子</th><th>评论人</th><th>内容</th><th>时间</th><th>状态 / 操作</th></tr></thead>
+            <tbody><tr th:each="c : ${managedComments}">
+                <td th:text="${c.id}">1</td>
+                <td th:text="'#' + ${c.post.id} + ' ' + ${c.post.title}">帖子</td>
+                <td th:text="${c.author.nickname}">评论人</td>
+                <td th:text="${c.content}">内容</td>
+                <td th:text="${#temporals.format(c.createdAt,'yyyy-MM-dd HH:mm')}">时间</td>
+                <td><span th:text="${c.status.name() == 'PUBLISHED' ? '正常' : (c.status.name() == 'HIDDEN' ? '已隐藏' : '已删除')}">状态</span>
+                    <form th:if="${c.status.name() == 'PUBLISHED' or c.status.name() == 'HIDDEN'}"
+                          th:action="@{/admin/comments/{id}/visibility(id=${c.id})}" method="post">
+                        <button class="link-button" type="submit" th:text="${c.status.name() == 'PUBLISHED' ? '隐藏' : '恢复'}">隐藏</button></form></td>
+            </tr></tbody>
+        </table></div>
+        <div class="empty" th:if="${managedComments.isEmpty()}">暂无评论。</div>
+    </section>
+
+    <section class="card admin-section" id="reports">
+        <h2>待处理举报</h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>编号</th><th>对象</th><th>理由</th><th>举报人ID</th><th>提交时间</th><th>处理</th></tr></thead>
+            <tbody><tr th:each="r : ${pendingReports}">
+                <td th:text="${r.id}">1</td><td th:text="${r.targetType} + ' #' + ${r.targetId}">对象</td>
+                <td th:text="${r.reason}">理由</td><td th:text="${r.reporterId}">用户</td>
+                <td th:text="${#temporals.format(r.createdAt,'yyyy-MM-dd HH:mm')}">时间</td>
+                <td><form class="review-form" th:action="@{/admin/reports/{id}(id=${r.id})}" method="post">
+                    <input name="note" maxlength="500" placeholder="审核说明">
+                    <button class="button small" name="action" value="HIDE_CONTENT" type="submit">成立并隐藏</button>
+                    <button class="button small secondary" name="action" value="REJECT" type="submit">驳回</button>
+                </form></td>
+            </tr></tbody>
+        </table></div>
+        <div class="empty" th:if="${pendingReports.isEmpty()}">当前没有待处理举报。</div>
+    </section>
+
+    <section class="card admin-section">
+        <h2>审核日志</h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>举报</th><th>管理员</th><th>动作</th><th>说明</th><th>时间</th></tr></thead>
+            <tbody><tr th:each="r : ${records}"><td th:text="${r.reportId}"></td><td th:text="${r.adminId}"></td>
+                <td th:text="${r.action}"></td><td th:text="${r.note}"></td>
+                <td th:text="${#temporals.format(r.createdAt,'yyyy-MM-dd HH:mm')}"></td></tr></tbody>
+        </table></div>
+    </section>
+
+    <section class="card admin-section" id="sections">
+        <h2>板块管理</h2>
+        <form class="inline-form" th:action="@{/admin/sections}" method="post">
+            <input name="name" required maxlength="30" placeholder="板块名称">
+            <input name="description" maxlength="100" placeholder="板块说明">
+            <input name="sportType" maxlength="30" placeholder="运动类型">
+            <input name="sortOrder" type="number" value="0" title="排序">
+            <button class="button small" type="submit">新增板块</button>
+        </form>
+        <div class="tag-list"><span class="admin-tag" th:each="s : ${allSections}">
+            <b th:text="${s.name}">板块</b><small th:text="${s.enabled ? '启用' : '停用'}">状态</small>
+            <form th:action="@{/admin/sections/{id}/toggle(id=${s.id})}" method="post">
+                <button class="link-button" type="submit" th:text="${s.enabled ? '停用' : '启用'}">切换</button></form>
+        </span></div>
+    </section>
+
+    <section class="card admin-section" id="users">
+        <h2>账号管理</h2>
+        <div class="table-wrap"><table>
+            <thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>角色</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody><tr th:each="u : ${users}"><td th:text="${u.id}"></td><td th:text="${u.username}"></td>
+                <td th:text="${u.nickname}"></td><td th:text="${u.role}"></td>
+                <td th:text="${u.active ? '正常' : '停用'}"></td>
+                <td><form th:if="${u.id != currentUser.id}" th:action="@{/admin/users/{id}/toggle(id=${u.id})}" method="post">
+                    <button class="link-button" type="submit" th:text="${u.active ? '停用' : '启用'}">切换</button></form></td>
+            </tr></tbody>
+        </table></div>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>个人中心 - 体育论坛</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="my-main">
+    <div class="page-title">
+        <div>
+            <h1>个人中心</h1>
+            <p th:text="'当前账号：' + ${currentUser.nickname} + '（' + ${currentUser.username} + '）'">当前账号</p>
+        </div>
+        <a class="button" href="/posts/new">＋ 发布新帖子</a>
+    </div>
+
+    <nav class="my-tabs card">
+        <a th:class="${tab == 'posts' ? 'my-tab active' : 'my-tab'}" th:href="@{/me(tab='posts')}">
+            我的帖子 <small th:text="${myPostCount}">0</small>
+        </a>
+        <a th:class="${tab == 'likes' ? 'my-tab active' : 'my-tab'}" th:href="@{/me(tab='likes')}">
+            我点赞的 <small th:text="${myLikeCount}">0</small>
+        </a>
+        <a th:class="${tab == 'favorites' ? 'my-tab active' : 'my-tab'}" th:href="@{/me(tab='favorites')}">
+            我收藏的 <small th:text="${myFavoriteCount}">0</small>
+        </a>
+        <a th:class="${tab == 'comments' ? 'my-tab active' : 'my-tab'}" th:href="@{/me(tab='comments')}">
+            我的评论 <small th:text="${myCommentCount}">0</small>
+        </a>
+    </nav>
+
+    <div th:if="${tab == 'comments'}">
+        <section class="card my-list">
+            <article class="my-comment" th:each="c : ${comments.content}">
+                <div class="my-comment-head">
+                    <a th:href="@{/posts/{id}(id=${c.post.id})}" th:text="${c.post.title}">帖子标题</a>
+                    <small th:text="${#temporals.format(c.createdAt,'yyyy-MM-dd HH:mm')}">时间</small>
+                </div>
+                <p th:text="${c.content}">评论内容</p>
+                <div class="meta"><span th:text="'板块：' + ${c.post.section.name}">板块</span></div>
+            </article>
+            <div class="empty" th:if="${comments.isEmpty()}">你还没有发表过评论。</div>
+        </section>
+        <nav class="pagination" th:if="${comments.totalPages > 1}">
+            <a th:if="${comments.hasPrevious()}" th:href="@{/me(tab='comments',page=${comments.number - 1},size=${size})}">上一页</a>
+            <a class="page-number" th:each="pageNo : ${#numbers.sequence(0, comments.totalPages - 1)}"
+               th:class="${pageNo == comments.number ? 'page-number active' : 'page-number'}"
+               th:href="@{/me(tab='comments',page=${pageNo},size=${size})}" th:text="${pageNo + 1}">1</a>
+            <a th:if="${comments.hasNext()}" th:href="@{/me(tab='comments',page=${comments.number + 1},size=${size})}">下一页</a>
+        </nav>
+    </div>
+
+    <div th:if="${tab != 'comments'}">
+        <section class="card post-list">
+            <article class="post-item" th:each="p : ${posts.content}">
+                <div class="post-thumb" th:if="${covers[p.id] != null}">
+                    <img th:src="${covers[p.id]}" th:alt="${p.section.name + '配图'}" loading="lazy">
+                </div>
+                <div class="sport-icon" th:if="${covers[p.id] == null}" th:text="${#strings.substring(p.section.name,0,1)}">篮</div>
+                <div class="post-content">
+                    <div class="title-line">
+                        <span class="badge pinned" th:if="${p.pinned}">置顶</span>
+                        <span class="badge featured" th:if="${p.featured}">精华</span>
+                        <a class="post-title" th:href="@{/posts/{id}(id=${p.id})}" th:text="${p.title}">帖子标题</a>
+                    </div>
+                    <p th:text="${#strings.abbreviate(p.content,100)}">帖子摘要</p>
+                    <div class="meta">
+                        <span th:text="${p.section.name}">板块</span>
+                        <span th:text="${p.author.nickname}">作者</span>
+                        <span th:text="${#temporals.format(p.createdAt,'yyyy-MM-dd HH:mm')}">时间</span>
+                        <span th:text="'浏览 ' + ${p.views}">浏览</span>
+                        <span th:text="'评论 ' + ${commentCounts[p.id] != null ? commentCounts[p.id] : 0}">评论</span>
+                        <span th:text="'点赞 ' + ${likeCounts[p.id] != null ? likeCounts[p.id] : 0}">点赞</span>
+                    </div>
+                    <div class="my-item-actions" th:if="${tab == 'posts' and p.author.id == currentUser.id}">
+                        <a th:href="@{/posts/{id}/edit(id=${p.id})}">继续编辑</a>
+                    </div>
+                </div>
+            </article>
+            <div class="empty" th:if="${posts.isEmpty()}">
+                <span th:if="${tab == 'posts'}">你还没有发布过帖子，点右上角“发布新帖子”开始吧。</span>
+                <span th:if="${tab == 'likes'}">你还没有点赞过帖子。</span>
+                <span th:if="${tab == 'favorites'}">你还没有收藏过帖子。</span>
+            </div>
+        </section>
+        <nav class="pagination" th:if="${posts.totalPages > 1}">
+            <a th:if="${posts.hasPrevious()}" th:href="@{/me(tab=${tab},page=${posts.number - 1},size=${size})}">上一页</a>
+            <a class="page-number" th:each="pageNo : ${#numbers.sequence(0, posts.totalPages - 1)}"
+               th:class="${pageNo == posts.number ? 'page-number active' : 'page-number'}"
+               th:href="@{/me(tab=${tab},page=${pageNo},size=${size})}" th:text="${pageNo + 1}">1</a>
+            <a th:if="${posts.hasNext()}" th:href="@{/me(tab=${tab},page=${posts.number + 1},size=${size})}">下一页</a>
+        </nav>
+    </div>
+</main>
+</body>
+</html>

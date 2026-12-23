@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title th:text="${editing ? '编辑帖子 - 体育论坛' : '发布帖子 - 体育论坛'}">发布帖子</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="narrow">
+    <div class="card form-card">
+        <h1 th:text="${editing ? '编辑帖子' : '发布新帖子'}">发布新帖子</h1>
+        <p class="sub">正文按回车划分段落，图片可以插入指定段落前或段落后</p>
+
+        <section class="existing-images" th:if="${editing and !postImages.isEmpty()}">
+            <h3>已上传图片</h3>
+            <div class="image-grid">
+                <figure th:each="image : ${postImages}">
+                    <img th:src="${image.imageUrl}" th:alt="${image.originalName}">
+                    <figcaption th:text="'原插入位置：' + ${image.position} + '；' + ${image.originalName}">图片</figcaption>
+                    <form th:action="@{/posts/{postId}/images/{imageId}/delete(postId=${post.id},imageId=${image.id})}"
+                          method="post" onsubmit="return confirm('确定删除这张图片吗？')">
+                        <button class="link-button danger-text" type="submit">删除图片</button>
+                    </form>
+                </figure>
+            </div>
+        </section>
+
+        <form method="post" enctype="multipart/form-data"
+              th:action="${editing} ? @{/posts/{id}/edit(id=${post.id})} : @{/posts}">
+            <label>所属板块
+                <select name="sectionId" required>
+                    <option th:each="s : ${sections}" th:value="${s.id}" th:text="${s.name}"
+                            th:selected="${editing and post.section.id == s.id}">篮球</option>
+                </select>
+            </label>
+            <label>运动类型
+                <input name="sportType" maxlength="30" th:value="${editing ? post.sportType : ''}"
+                       placeholder="例如：篮球；留空则使用板块类型">
+            </label>
+            <label>标题
+                <input name="title" required maxlength="100" th:value="${editing ? post.title : ''}"
+                       placeholder="概括你想讨论的问题">
+            </label>
+            <label>正文
+                <textarea id="content" name="content" required maxlength="20000" rows="14"
+                          th:text="${editing ? post.content : ''}"
+                          placeholder="输入赛事分析、训练经验或问题细节。每次回车会形成一个段落。"></textarea>
+            </label>
+            <label>上传图片（JPG、PNG、GIF；单张不超过5MB；每篇最多6张）
+                <input id="images" name="images" type="file" multiple
+                       accept=".jpg,.jpeg,.png,.gif,image/jpeg,image/png,image/gif">
+            </label>
+            <p class="field-tip">插入位置：0 表示正文最前面，1 表示第1段后，2 表示第2段后，以此类推；超过最后一段会自动放到正文末尾。</p>
+            <div id="image-preview" class="image-preview"></div>
+            <div class="form-actions">
+                <a th:href="${editing} ? @{/posts/{id}(id=${post.id})} : @{/}">取消</a>
+                <button class="button" type="submit" th:text="${editing ? '保存修改' : '发布帖子'}">发布帖子</button>
+            </div>
+        </form>
+    </div>
+</main>
+<script>
+    const fileInput = document.getElementById('images');
+    const preview = document.getElementById('image-preview');
+    const content = document.getElementById('content');
+
+    fileInput.addEventListener('change', function () {
+        preview.innerHTML = '';
+        if (this.files.length > 6) {
+            alert('一次最多选择6张图片');
+            this.value = '';
+            return;
+        }
+        const paragraphs = content.value.split(/\r\n|\r|\n/).length;
+        Array.from(this.files).forEach((file, index) => {
+            const item = document.createElement('div');
+            item.className = 'preview-item';
+            const img = document.createElement('img');
+            img.alt = file.name;
+            img.src = URL.createObjectURL(file);
+            img.onload = () => URL.revokeObjectURL(img.src);
+            const label = document.createElement('label');
+            label.textContent = '插入位置 ';
+            const position = document.createElement('input');
+            position.type = 'number';
+            position.name = 'imagePositions';
+            position.min = '0';
+            position.value = Math.min(index + 1, paragraphs);
+            position.required = true;
+            const name = document.createElement('small');
+            name.textContent = file.name;
+            label.appendChild(position);
+            item.append(img, name, label);
+            preview.appendChild(item);
+        });
+    });
+</script>
+</body>
+</html>
