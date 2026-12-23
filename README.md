@@ -167,7 +167,25 @@
 - **启动后看不到新功能**：确认打开的是本文件夹中的 `pom.xml`，并停止旧项目进程后重新启动。
 - **需要清空演示数据**：先停止程序，再备份并移走 `data` 文件夹；下次启动会重新初始化。不要随意删除需要保留的 `uploads` 图片。
 
-## 十、代码结构
+## 十一、Railway 云端部署
+
+项目已支持 Railway 自动注入的 `PORT` 环境变量，默认使用内置 H2 文件数据库，无需另外安装 MySQL。
+
+1. 把代码推送到 GitHub 仓库 `Ca1shilong/sports-forum` 的 `main` 分支。
+2. 登录 Railway，选择 **New Project → Deploy from GitHub repo**，授权并选择该仓库。
+3. 在服务的 **Variables** 中添加：
+   - `SPRING_PROFILES_ACTIVE=demo`
+   - `DEMO_DB_URL=jdbc:h2:file:/data/sports-forum;MODE=MySQL;DATABASE_TO_LOWER=TRUE`
+   - `UPLOAD_DIR=/data/uploads`
+   - `AUTO_OPEN_BROWSER=false`
+   - `H2_CONSOLE_ENABLED=false`
+4. 在服务的 **Settings → Volumes** 添加一个 Volume，挂载路径填写 `/data`，用于持久化数据库和用户上传图片。
+5. 在 **Settings → Networking** 点击 **Generate Domain**，生成公网访问地址。
+6. 重新部署后访问公网地址，默认演示账号为 `user / user123`、`admin / admin123`，正式公开前建议修改默认密码。
+
+注意：如果删除 Volume 或更换挂载路径，云端的帖子、账号和上传图片会丢失；重新部署或更新代码不会丢失 Volume 中的数据。
+
+## 十二、代码结构
 
 - `controller/`：页面路由、请求参数和权限入口。
 - `service/`：发布、编辑、图片存储、互动、搜索分页和后台管理逻辑。
